@@ -35,6 +35,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .bar a{background:var(--wa);color:#05210f}
 .bar button{flex:0 0 auto;padding:0 16px;background:var(--card);color:var(--ink)}
 .note{font-size:14px;color:var(--mut)}
+.row2b{display:flex;gap:8px}.row2b input{flex:1}
+.jb{flex:none;min-height:48px;padding:0 16px;border-radius:12px;border:0;background:var(--gold);color:#1b1b1b;font:800 16px Inter,sans-serif;cursor:pointer}
+.jb.ok{background:var(--wa);color:#05210f}
+#jst.ok{color:var(--wa);font-weight:700}
+.bar #send{flex:1;background:var(--acc);color:#fff}
+.bar #send[disabled]{opacity:.6}
+.bar a{flex:0 0 auto;padding:0 14px;font-size:15px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--gold);color:#1b1b1b;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -44,15 +51,16 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <div class="wrap">
   <header>
     <h1>Antwoordblad <span>2026</span></h1>
-    <p>Vul per ronde jullie antwoorden in en stuur ze na de ronde via WhatsApp naar de quizmaster.</p>
+    <p>Meld je team aan, vul per ronde jullie antwoorden in en druk na de ronde op Inleveren. De quizmaster krijgt ze meteen binnen.</p>
   </header>
   <label for="team">Teamnaam</label>
-  <input id="team" autocomplete="off" placeholder="Bijvoorbeeld: De Kerstballen">
+  <div class="row2b"><input id="team" autocomplete="off" placeholder="Bijvoorbeeld: De Kerstballen"><button id="join" type="button" class="jb">Aanmelden</button></div>
+  <p class="note" id="jst"></p>
   <nav class="tabs" id="tabs" aria-label="Rondes"></nav>
   <main id="sheet"></main>
-  <p class="note">Je antwoorden blijven op deze telefoon bewaard, ook als je de pagina sluit. Een groen bolletje bij een ronde betekent: verstuurd.</p>
+  <p class="note">Je antwoorden blijven op deze telefoon bewaard, ook als je de pagina sluit. Een groen bolletje bij een ronde betekent: ingeleverd. Iets vergeten? Pas het aan en lever opnieuw in, de laatste versie telt. Lukt inleveren niet, gebruik dan de WhatsApp-knop.</p>
 </div>
-<div class="bar"><div class="in"><a id="wa" href="#" target="_blank" rel="noopener">Verstuur via WhatsApp</a><button id="copy" type="button">Kopieer</button></div></div>
+<div class="bar"><div class="in"><button id="send" type="button">Inleveren</button><a id="wa" href="#" target="_blank" rel="noopener" aria-label="Reserve: stuur via WhatsApp">WhatsApp</a></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
@@ -93,12 +101,27 @@ function text(){
   return L.join('\n');
 }
 function link(){$('wa').href='https://wa.me/?text='+encodeURIComponent(text())}
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;data.cur=+b.dataset.i;save();tabs();sheet();window.scrollTo({top:0})});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;data.cur=+b.dataset.i;save();tabs();sheet();jst();window.scrollTo({top:0})});
 $('sheet').addEventListener('input',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
 $('sheet').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
-$('wa').addEventListener('click',()=>{if(!data.team.trim()){toast('Vul eerst jullie teamnaam in');}data.sent[data.cur]=1;save();tabs()});
-$('copy').addEventListener('click',()=>{navigator.clipboard?.writeText(text()).then(()=>toast('Gekopieerd, plak het in WhatsApp'),()=>toast('Kopiëren lukte niet'))});
+const NT='https://ntfy.sh/kq26-012d45ecfd0d';
+const cut=v=>String(v??'').trim().slice(0,80);
+function answers(){const i=data.cur,r=R[i];
+  if(r.k==='q')return Array.from({length:r.n},(_,j)=>cut(val(`${i}-${j+1}`)));
+  if(r.k==='list')return r.sizes.map((n,j)=>Array.from({length:n},(_,m)=>cut(val(`${i}-${j+1}-${m+1}`))));
+  return Array.from({length:r.n},(_,j)=>[cut(val(`${i}-${j+1}`)),val(`${i}-${j+1}-h`)]);}
+async function post(m){const r=await fetch(NT,{method:'POST',body:JSON.stringify(m)});if(!r.ok)throw new Error(r.status)}
+function jst(){const t=data.team.trim(),ok=t&&data.joined===t;$('join').textContent=ok?'Aangemeld':'Aanmelden';$('join').classList.toggle('ok',!!ok);$('jst').textContent=ok?`Aangemeld als ${t}.`:'';$('jst').className='note'+(ok?' ok':'');$('send').textContent=`Inleveren ronde ${data.cur+1}`}
+function needTeam(){if(data.team.trim())return false;toast('Vul eerst jullie teamnaam in');$('team').focus();return true}
+$('join').addEventListener('click',async()=>{if(needTeam())return;try{await post({type:'join',team:data.team.trim()});data.joined=data.team.trim();save();jst();toast('Aangemeld!')}catch(e){toast('Aanmelden lukte niet, probeer opnieuw')}});
+$('send').addEventListener('click',async()=>{if(needTeam())return;const b=$('send');b.disabled=true;b.textContent='Bezig...';
+  try{await post({type:'round',team:data.team.trim(),r:data.cur,a:answers()});data.joined=data.team.trim();data.sent[data.cur]=1;save();tabs();toast(`Ronde ${data.cur+1} ingeleverd!`)}
+  catch(e){toast('Inleveren lukte niet. Probeer opnieuw of gebruik WhatsApp')}
+  b.disabled=false;jst()});
+$('wa').addEventListener('click',()=>{if(!data.team.trim())toast('Vul eerst jullie teamnaam in')});
+$('team').addEventListener('input',jst);
+jst();
 tabs();sheet();
 }
 </script>
