@@ -41,7 +41,15 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 #jst.ok{color:var(--wa);font-weight:700}
 .bar #send{flex:1;background:var(--acc);color:#fff}
 .bar #send[disabled]{opacity:.6}
-.bar a{flex:0 0 auto;padding:0 14px;font-size:15px}
+input:disabled,select:disabled{opacity:.75}
+.locked{background:#1d6b45;border:1px solid var(--wa);border-radius:12px;padding:10px 12px;margin:8px 0 4px;font-weight:700}
+.dlg{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.dlg.on{display:flex}
+.dlg .box{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:420px;width:100%}
+.dlg h2{font-size:24px;margin-bottom:8px}
+.dlg .btns{display:flex;gap:8px;margin-top:16px}
+.dlg button{flex:1;min-height:52px;border-radius:14px;border:0;font:800 17px Inter,sans-serif;cursor:pointer;background:var(--card);color:var(--ink)}
+.dlg button.yes{background:var(--acc);color:#fff}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--gold);color:#1b1b1b;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -58,10 +66,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <p class="note" id="jst"></p>
   <nav class="tabs" id="tabs" aria-label="Rondes"></nav>
   <main id="sheet"></main>
-  <p class="note">Je antwoorden blijven op deze telefoon bewaard, ook als je de pagina sluit. Een groen bolletje bij een ronde betekent: ingeleverd. Iets vergeten? Pas het aan en lever opnieuw in, de laatste versie telt. Lukt inleveren niet, gebruik dan de WhatsApp-knop.</p>
+  <p class="note">Je antwoorden blijven op deze telefoon bewaard, ook als je de pagina sluit. Een groen bolletje bij een ronde betekent: ingeleverd. Een ingeleverde ronde ligt vast en kun je niet meer wijzigen.</p>
 </div>
-<div class="bar"><div class="in"><button id="send" type="button">Inleveren</button><a id="wa" href="#" target="_blank" rel="noopener" aria-label="Reserve: stuur via WhatsApp">WhatsApp</a></div></div>
+<div class="bar"><div class="in"><button id="send" type="button">Inleveren</button></div></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="box"><h2 id="dlgT">Weet je het zeker?</h2><p id="dlgP">Na het indienen kun je niets meer wijzigen.</p><div class="btns"><button type="button" id="dNo">Nee, terug</button><button type="button" class="yes" id="dYes">Ja, indienen</button></div></div></div>
 <script>
 {
 const R=[
@@ -81,7 +90,7 @@ let data=st.get('kq26sheet',{team:'',cur:0,a:{},sent:{}});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const save=()=>st.set('kq26sheet',data);
 $('team').value=data.team;
-$('team').addEventListener('input',e=>{data.team=e.target.value;save();link()});
+$('team').addEventListener('input',e=>{data.team=e.target.value;save()});
 
 function tabs(){$('tabs').innerHTML=R.map((r,i)=>`<button type="button" data-i="${i}" class="${i===data.cur?'on':''} ${data.sent[i]?'sent':''}" aria-label="Ronde ${i+1}">${i+1}</button>`).join('')}
 function val(id){return (data.a[id]??'')}
@@ -91,7 +100,8 @@ function sheet(){
   if(r.k==='q')for(let j=1;j<=r.n;j++)h+=`<div class="q"><b>${j}</b>${field(`${i}-${j}`,'Antwoord')}</div>`;
   if(r.k==='list')r.sizes.forEach((n,j)=>{h+=`<div class="blk"><h3>Lijst ${j+1} (${n} items)</h3>`;for(let m=1;m<=n;m++)h+=`<div class="q"><b>${m}</b>${field(`${i}-${j+1}-${m}`,'Item')}</div>`;h+='</div>'});
   if(r.k==='gd')for(let j=1;j<=r.n;j++)h+=`<div class="blk"><h3>Puzzel ${j}</h3><div class="row2">${field(`${i}-${j}`,'Het verband')}<select data-id="${i}-${j}-h" aria-label="Bij hint">${['','1','2','3','4'].map(v=>`<option value="${v}" ${val(`${i}-${j}-h`)===v?'selected':''}>${v?'Hint '+v:'Bij hint?'}</option>`).join('')}</select></div></div>`;
-  $('sheet').innerHTML=h;link();
+  if(data.sent[i])h=`<p class="locked">Ronde ${i+1} is ingeleverd en ligt vast.</p>`+h;
+  $('sheet').innerHTML=h;if(data.sent[i])$('sheet').querySelectorAll('input,select').forEach(e=>e.disabled=true);
 }
 function text(){
   const i=data.cur,r=R[i],L=[`*Kerstquiz 2026*`,`Team: ${data.team.trim()||'(geen naam)'}`,`Ronde ${i+1}. ${r.t}`,''];
@@ -100,10 +110,9 @@ function text(){
   if(r.k==='gd')for(let j=1;j<=r.n;j++){const h=val(`${i}-${j}-h`);L.push(`${j}. ${val(`${i}-${j}`).trim()||'-'}${h?` (hint ${h})`:''}`)}
   return L.join('\n');
 }
-function link(){$('wa').href='https://wa.me/?text='+encodeURIComponent(text())}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;data.cur=+b.dataset.i;save();tabs();sheet();jst();window.scrollTo({top:0})});
-$('sheet').addEventListener('input',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
-$('sheet').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
+$('sheet').addEventListener('input',e=>{const id=e.target.dataset.id;if(!id||data.sent[data.cur])return;data.a[id]=e.target.value;save()});
+$('sheet').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id||data.sent[data.cur])return;data.a[id]=e.target.value;save()});
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
 const NT='https://ntfy.sh/kq26-012d45ecfd0d';
 const cut=v=>String(v??'').trim().slice(0,80);
@@ -112,14 +121,14 @@ function answers(){const i=data.cur,r=R[i];
   if(r.k==='list')return r.sizes.map((n,j)=>Array.from({length:n},(_,m)=>cut(val(`${i}-${j+1}-${m+1}`))));
   return Array.from({length:r.n},(_,j)=>[cut(val(`${i}-${j+1}`)),val(`${i}-${j+1}-h`)]);}
 async function post(m){const r=await fetch(NT,{method:'POST',body:JSON.stringify(m)});if(!r.ok)throw new Error(r.status)}
-function jst(){const t=data.team.trim(),ok=t&&data.joined===t;$('join').textContent=ok?'Aangemeld':'Aanmelden';$('join').classList.toggle('ok',!!ok);$('jst').textContent=ok?`Aangemeld als ${t}.`:'';$('jst').className='note'+(ok?' ok':'');$('send').textContent=`Inleveren ronde ${data.cur+1}`}
+function jst(){const t=data.team.trim(),ok=t&&data.joined===t;$('join').textContent=ok?'Aangemeld':'Aanmelden';$('join').classList.toggle('ok',!!ok);$('jst').textContent=ok?`Aangemeld als ${t}.`:'';$('jst').className='note'+(ok?' ok':'');const sent=!!data.sent[data.cur];$('send').textContent=sent?`Ronde ${data.cur+1} ingeleverd`:`Inleveren ronde ${data.cur+1}`;$('send').disabled=sent;const lock=Object.keys(data.sent).length>0;$('team').disabled=lock;$('join').disabled=lock&&ok}
 function needTeam(){if(data.team.trim())return false;toast('Vul eerst jullie teamnaam in');$('team').focus();return true}
 $('join').addEventListener('click',async()=>{if(needTeam())return;try{await post({type:'join',team:data.team.trim()});data.joined=data.team.trim();save();jst();toast('Aangemeld!')}catch(e){toast('Aanmelden lukte niet, probeer opnieuw')}});
-$('send').addEventListener('click',async()=>{if(needTeam())return;const b=$('send');b.disabled=true;b.textContent='Bezig...';
-  try{await post({type:'round',team:data.team.trim(),r:data.cur,a:answers()});data.joined=data.team.trim();data.sent[data.cur]=1;save();tabs();toast(`Ronde ${data.cur+1} ingeleverd!`)}
-  catch(e){toast('Inleveren lukte niet. Probeer opnieuw of gebruik WhatsApp')}
-  b.disabled=false;jst()});
-$('wa').addEventListener('click',()=>{if(!data.team.trim())toast('Vul eerst jullie teamnaam in')});
+function ask(){return new Promise(res=>{const d=$('dlg');$('dlgT').textContent=`Ronde ${data.cur+1} indienen?`;$('dlgP').textContent='Weet je het zeker? Na het indienen kun je niets meer wijzigen.';d.classList.add('on');$('dNo').focus();const done=v=>{d.classList.remove('on');$('dYes').onclick=$('dNo').onclick=null;res(v)};$('dYes').onclick=()=>done(true);$('dNo').onclick=()=>done(false)})}
+$('send').addEventListener('click',async()=>{if(data.sent[data.cur]||needTeam())return;if(!await ask())return;const b=$('send');b.disabled=true;b.textContent='Bezig...';
+  try{await post({type:'round',team:data.team.trim(),r:data.cur,a:answers()});data.joined=data.team.trim();data.sent[data.cur]=1;save();tabs();sheet();toast(`Ronde ${data.cur+1} ingeleverd!`)}
+  catch(e){toast('Inleveren lukte niet. Controleer je internet en probeer opnieuw')}
+  jst()});
 $('team').addEventListener('input',jst);
 jst();
 tabs();sheet();
