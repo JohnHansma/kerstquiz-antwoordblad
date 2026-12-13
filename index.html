@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antwoordblad Kerstquiz 2026</title>
+<meta name="claude:search" content="Digitaal antwoordblad voor een kerstquiz over 2026. Teams vullen op hun telefoon per ronde hun antwoorden in en sturen ze met één knop via WhatsApp naar de quizmaster. Donkergroen met rode en gouden accenten, groot en duimvriendelijk.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b2a1f;--bg2:#113a2b;--card:#16452f;--ink:#fbf6ec;--mut:#bcd3c4;--acc:#ff4d3d;--gold:#ffd166;--line:#2a5e45;--wa:#25d366}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Archivo Black",Inter,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
+header{padding:22px 0 10px}
+header h1{font-size:34px}header h1 span{color:var(--gold)}
+header p{color:var(--mut);margin:6px 0 0}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,select{font:16px Inter,sans-serif;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e3325;color:var(--ink);min-height:48px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px;scroll-snap-type:x mandatory}
+.tabs button{flex:none;scroll-snap-align:start;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:800 17px Inter,sans-serif;cursor:pointer;position:relative}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs button.sent::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--wa)}
+.rt{margin:14px 0 2px;font-size:26px}
+.rd{color:var(--mut);margin:0 0 8px;font-size:15px}
+.q{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;margin:8px 0}
+.q b{color:var(--gold);font-size:18px;text-align:right}
+.blk{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+.blk h3{margin:0 0 6px;font-size:16px;color:var(--gold)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#071d15ee;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:720px;margin:0 auto;display:flex;gap:8px}
+.bar a,.bar button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:0;font:800 17px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.bar a{background:var(--wa);color:#05210f}
+.bar button{flex:0 0 auto;padding:0 16px;background:var(--card);color:var(--ink)}
+.note{font-size:14px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--gold);color:#1b1b1b;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Antwoordblad <span>2026</span></h1>
+    <p>Vul per ronde jullie antwoorden in en stuur ze na de ronde via WhatsApp naar de quizmaster.</p>
+  </header>
+  <label for="team">Teamnaam</label>
+  <input id="team" autocomplete="off" placeholder="Bijvoorbeeld: De Kerstballen">
+  <nav class="tabs" id="tabs" aria-label="Rondes"></nav>
+  <main id="sheet"></main>
+  <p class="note">Je antwoorden blijven op deze telefoon bewaard, ook als je de pagina sluit. Een groen bolletje bij een ronde betekent: verstuurd.</p>
+</div>
+<div class="bar"><div class="in"><a id="wa" href="#" target="_blank" rel="noopener">Verstuur via WhatsApp</a><button id="copy" type="button">Kopieer</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const R=[
+{t:'Triviaronde Nieuws',k:'q',n:10},
+{t:'Plaatjesronde Trivia',k:'q',n:10},
+{t:'Muziekronde',k:'q',n:10,d:'Artiest en titel. Vraag 10 is een bonusvraag.'},
+{t:'Sportgebeurtenissen',k:'q',n:10},
+{t:'Beeldenronde: Oranje op de Winterspelen',k:'q',n:10,d:'Naam plus medaille of afstand.'},
+{t:'Lijstjesronde',k:'list',sizes:[3,6,5,4,4],d:'Na de pauze. 1 punt per goed item, 2 bonuspunten voor een complete lijst.'},
+{t:'Audioronde',k:'q',n:10},
+{t:'Eén-Tweetje',k:'q',n:10,d:'Vijf thema\'s, elk twee vragen.'},
+{t:'De Gemene Deler',k:'gd',n:5,d:'Vul het verband in en bij welke hint je het wist. Eerlijk zijn!'}
+];
+const $=id=>document.getElementById(id);
+const st={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let data=st.get('kq26sheet',{team:'',cur:0,a:{},sent:{}});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>st.set('kq26sheet',data);
+$('team').value=data.team;
+$('team').addEventListener('input',e=>{data.team=e.target.value;save();link()});
+
+function tabs(){$('tabs').innerHTML=R.map((r,i)=>`<button type="button" data-i="${i}" class="${i===data.cur?'on':''} ${data.sent[i]?'sent':''}" aria-label="Ronde ${i+1}">${i+1}</button>`).join('')}
+function val(id){return (data.a[id]??'')}
+function field(id,ph){return `<input data-id="${id}" value="${esc(val(id))}" placeholder="${esc(ph)}" autocomplete="off">`}
+function sheet(){
+  const i=data.cur,r=R[i];let h=`<h2 class="rt">Ronde ${i+1}. ${esc(r.t)}</h2>${r.d?`<p class="rd">${esc(r.d)}</p>`:''}`;
+  if(r.k==='q')for(let j=1;j<=r.n;j++)h+=`<div class="q"><b>${j}</b>${field(`${i}-${j}`,'Antwoord')}</div>`;
+  if(r.k==='list')r.sizes.forEach((n,j)=>{h+=`<div class="blk"><h3>Lijst ${j+1} (${n} items)</h3>`;for(let m=1;m<=n;m++)h+=`<div class="q"><b>${m}</b>${field(`${i}-${j+1}-${m}`,'Item')}</div>`;h+='</div>'});
+  if(r.k==='gd')for(let j=1;j<=r.n;j++)h+=`<div class="blk"><h3>Puzzel ${j}</h3><div class="row2">${field(`${i}-${j}`,'Het verband')}<select data-id="${i}-${j}-h" aria-label="Bij hint">${['','1','2','3','4'].map(v=>`<option value="${v}" ${val(`${i}-${j}-h`)===v?'selected':''}>${v?'Hint '+v:'Bij hint?'}</option>`).join('')}</select></div></div>`;
+  $('sheet').innerHTML=h;link();
+}
+function text(){
+  const i=data.cur,r=R[i],L=[`*Kerstquiz 2026*`,`Team: ${data.team.trim()||'(geen naam)'}`,`Ronde ${i+1}. ${r.t}`,''];
+  if(r.k==='q')for(let j=1;j<=r.n;j++)L.push(`${j}. ${val(`${i}-${j}`).trim()||'-'}`);
+  if(r.k==='list')r.sizes.forEach((n,j)=>{L.push(`Lijst ${j+1}:`);for(let m=1;m<=n;m++){const v=val(`${i}-${j+1}-${m}`).trim();if(v)L.push(`  ${m}. ${v}`)}});
+  if(r.k==='gd')for(let j=1;j<=r.n;j++){const h=val(`${i}-${j}-h`);L.push(`${j}. ${val(`${i}-${j}`).trim()||'-'}${h?` (hint ${h})`:''}`)}
+  return L.join('\n');
+}
+function link(){$('wa').href='https://wa.me/?text='+encodeURIComponent(text())}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;data.cur=+b.dataset.i;save();tabs();sheet();window.scrollTo({top:0})});
+$('sheet').addEventListener('input',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
+$('sheet').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;data.a[id]=e.target.value;save();link()});
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
+$('wa').addEventListener('click',()=>{if(!data.team.trim()){toast('Vul eerst jullie teamnaam in');}data.sent[data.cur]=1;save();tabs()});
+$('copy').addEventListener('click',()=>{navigator.clipboard?.writeText(text()).then(()=>toast('Gekopieerd, plak het in WhatsApp'),()=>toast('Kopiëren lukte niet'))});
+tabs();sheet();
+}
+</script>
+</body>
+</html>
